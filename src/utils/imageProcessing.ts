@@ -109,7 +109,53 @@ export function mapImglyProgress(key: string, current: number, total: number): P
     detailLabel: 'Running in-browser segmentation...',
   };
 }
+async function tightenAlphaEdges(blob: Blob): Promise<Blob> {
+  const url = URL.createObjectURL(blob);
 
+  try {
+    const img = new Image();
+
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('Unable to load processed image.'));
+      img.src = url;
+    });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas unavailable.');
+
+    ctx.drawImage(img, 0, 0);
+
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const pixels = imageData.data;
+
+    for (let i = 3; i < pixels.length; i += 4) {
+      const alpha = pixels[i];
+
+      // Tighten semi-transparent edges slightly
+      pixels[i] = alpha <= 32
+        ? 0
+        : Math.round(((alpha - 32) / 223) * 255);
+    }
+
+    ctx.putImageData(imageData, 0, 0);
+
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (result) => result
+          ? resolve(result)
+          : reject(new Error('Edge cleanup export failed.')),
+        'image/png'
+      );
+    });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 export async function runInBrowserBackgroundRemoval(
   source: Blob | File | string,
   model: ModelPrecision,
@@ -138,12 +184,13 @@ export async function runInBrowserBackgroundRemoval(
   try {
     const { removeBackground } = await import('@imgly/background-removal');
     const resultBlob = await removeBackground(source, config);
+const cleanedBlob = await tightenAlphaEdges(resultBlob);
     onProgress({
       percent: 100,
       stageLabel: 'Background removed',
       detailLabel: 'Transparent PNG ready to export',
     });
-    return resultBlob;
+    return cleanedBlob;
   } catch (err) {
     const rawMessage = err instanceof Error ? err.message : String(err);
     if (rawMessage.toLowerCase().includes('fetch') || rawMessage.toLowerCase().includes('network')) {
