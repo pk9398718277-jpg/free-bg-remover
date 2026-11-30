@@ -181,17 +181,20 @@ export async function runInBrowserBackgroundRemoval(
     },
   };
 
-  try {
-    const { removeBackground } = await import('@imgly/background-removal');
-    const resultBlob = await removeBackground(source, config);
-    const cleanedBlob = resultBlob;
-    onProgress({
-      percent: 100,
-      stageLabel: 'Background removed',
-      detailLabel: 'Transparent PNG ready to export',
-    });
-    return cleanedBlob;
-  } catch (err) {
+try {
+  const { removeBackground } = await import('@imgly/background-removal');
+
+  const resultBlob = await removeBackground(source, config);
+  const cleanedBlob = resultBlob;
+
+  onProgress({
+    percent: 100,
+    stageLabel: 'Background removed',
+    detailLabel: 'Transparent PNG ready to export',
+  });
+
+  return cleanedBlob;
+} catch (err) {
     const rawMessage = err instanceof Error ? err.message : String(err);
     if (rawMessage.toLowerCase().includes('fetch') || rawMessage.toLowerCase().includes('network')) {
       throw new Error(
