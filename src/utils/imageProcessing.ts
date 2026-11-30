@@ -184,7 +184,7 @@ export async function runInBrowserBackgroundRemoval(
   try {
     const { removeBackground } = await import('@imgly/background-removal');
     const resultBlob = await removeBackground(source, config);
-const cleanedBlob = await tightenAlphaEdges(resultBlob);
+    const cleanedBlob = resultBlob;
     onProgress({
       percent: 100,
       stageLabel: 'Background removed',
