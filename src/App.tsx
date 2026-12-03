@@ -12,7 +12,6 @@ const InfoPages = lazy(() =>
   import('./components/InfoPages').then((m) => ({ default: m.InfoPages }))
 );
 import type {
-  ModelPrecision,
   ProcessedImageState,
   ProcessingStatus,
   ProgressState,
@@ -94,7 +93,6 @@ export default function App() {
   const [progress, setProgress] = useState<ProgressState>(INITIAL_PROGRESS);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [modelPrecision, setModelPrecision] = useState<ModelPrecision>('isnet_quint8');
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const activeSourceFileRef = useRef<File | null>(null);
@@ -130,7 +128,8 @@ export default function App() {
 
     const canonicalEl = document.querySelector('link[rel="canonical"]');
     if (canonicalEl) {
-canonicalEl.setAttribute('href', `https://freebgremover.in${meta.canonicalPath}`);    }
+      canonicalEl.setAttribute('href', `https://freebgremover.in${meta.canonicalPath}`);
+    }
   }, [currentRoute]);
 
   useEffect(() => {
@@ -169,7 +168,7 @@ canonicalEl.setAttribute('href', `https://freebgremover.in${meta.canonicalPath}`
   );
 
   const executeRemoval = useCallback(
-    async (file: File, model: ModelPrecision, existingOriginalUrl?: string) => {
+    async (file: File, existingOriginalUrl?: string) => {
       const jobId = ++jobCounterRef.current;
       const startedAt = performance.now();
 
@@ -191,7 +190,7 @@ canonicalEl.setAttribute('href', `https://freebgremover.in${meta.canonicalPath}`
       setStatus('processing');
       setProgress({
         percent: 4,
-        stageLabel: 'Initializing AI engine',
+        stageLabel: 'Initializing Studio HD',
         detailLabel: 'Preparing image for in-browser segmentation...',
       });
       setImageState({
@@ -212,7 +211,7 @@ canonicalEl.setAttribute('href', `https://freebgremover.in${meta.canonicalPath}`
 
         setImageState((prev) => ({ ...prev, dimensions }));
 
-        const resultBlob = await runInBrowserBackgroundRemoval(file, model, (progressUpdate) => {
+        const resultBlob = await runInBrowserBackgroundRemoval(file, (progressUpdate) => {
           if (jobCounterRef.current !== jobId) return;
           setProgress(progressUpdate);
         });
@@ -259,9 +258,9 @@ canonicalEl.setAttribute('href', `https://freebgremover.in${meta.canonicalPath}`
       }
 
       activeSourceFileRef.current = file;
-      void executeRemoval(file, modelPrecision);
+      void executeRemoval(file);
     },
-    [currentRoute, executeRemoval, modelPrecision, navigateToRoute, status]
+    [currentRoute, executeRemoval, navigateToRoute, status]
   );
 
   const handleFileInputChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -289,7 +288,7 @@ canonicalEl.setAttribute('href', `https://freebgremover.in${meta.canonicalPath}`
           type: blob.type || 'image/jpeg',
         });
         activeSourceFileRef.current = file;
-        void executeRemoval(file, modelPrecision);
+        void executeRemoval(file);
       } catch (err) {
         setValidationError(
           err instanceof Error
@@ -298,7 +297,7 @@ canonicalEl.setAttribute('href', `https://freebgremover.in${meta.canonicalPath}`
         );
       }
     },
-    [executeRemoval, modelPrecision]
+    [executeRemoval]
   );
 
   const handleReset = useCallback(() => {
@@ -317,27 +316,12 @@ canonicalEl.setAttribute('href', `https://freebgremover.in${meta.canonicalPath}`
     if (activeSourceFileRef.current) {
       void executeRemoval(
         activeSourceFileRef.current,
-        modelPrecision,
         urlsToRevokeRef.current.original
       );
     } else {
       handleReset();
     }
-  }, [executeRemoval, handleReset, modelPrecision]);
-
-  const handleModelPrecisionChange = useCallback(
-    (nextModel: ModelPrecision) => {
-      setModelPrecision(nextModel);
-      if (activeSourceFileRef.current && (status === 'done' || status === 'error')) {
-        void executeRemoval(
-          activeSourceFileRef.current,
-          nextModel,
-          urlsToRevokeRef.current.original
-        );
-      }
-    },
-    [executeRemoval, status]
-  );
+  }, [executeRemoval, handleReset]);
 
   // Global clipboard image paste support
   useEffect(() => {
@@ -426,8 +410,6 @@ canonicalEl.setAttribute('href', `https://freebgremover.in${meta.canonicalPath}`
                   imageState={imageState}
                   progress={progress}
                   errorMessage={errorMessage}
-                  modelPrecision={modelPrecision}
-                  onModelPrecisionChange={handleModelPrecisionChange}
                   onRetry={handleRetry}
                   onReset={handleReset}
                   onUploadAnother={handleTriggerFilePicker}
