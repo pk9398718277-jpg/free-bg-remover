@@ -2,8 +2,6 @@ export type ProcessingStatus = 'idle' | 'processing' | 'done' | 'error';
 
 export type ComparisonMode = 'slider' | 'side-by-side';
 
-export type ModelPrecision = 'isnet_quint8' | 'isnet_fp16';
-
 export type BackgroundPresetId =
   | 'transparent'
   | 'white'
