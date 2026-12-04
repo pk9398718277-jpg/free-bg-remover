@@ -1,10 +1,11 @@
-import { useCallback, useRef, useState, type DragEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type DragEvent, type PointerEvent } from 'react';
 import {
   AlertTriangle,
   ArrowLeftRight,
   Check,
   Columns2,
   Download,
+  Eraser,
   Loader2,
   Palette,
   RefreshCw,
@@ -20,6 +21,7 @@ import type {
   ProcessingStatus,
   ProgressState,
 } from '../types/cutout';
+import { ManualBrushEditor } from './ManualBrushEditor';
 import {
   buildDownloadFilename,
   formatFileSize,
@@ -66,6 +68,29 @@ export function WorkspaceEditor({
   const [exportError, setExportError] = useState<string | null>(null);
   const [downloadSuccess, setDownloadSuccess] = useState<'transparent' | 'composited' | null>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [brushOpen, setBrushOpen] = useState(false);
+  const [editedResult, setEditedResult] = useState<{ blob: Blob; url: string } | null>(null);
+  const editedUrlRef = useRef<string | null>(null);
+  useEffect(() => {
+    setEditedResult(null);
+    setBrushOpen(false);
+    if (editedUrlRef.current) URL.revokeObjectURL(editedUrlRef.current);
+    editedUrlRef.current = null;
+  }, [imageState.resultUrl]);
+  useEffect(() => () => {
+    if (editedUrlRef.current) URL.revokeObjectURL(editedUrlRef.current);
+  }, []);
+  const visibleResultUrl = editedResult?.url ?? imageState.resultUrl;
+  const visibleResultBlob = editedResult?.blob ?? imageState.resultBlob;
+
+  const handleBrushSave = (blob: Blob) => {
+    if (editedUrlRef.current) URL.revokeObjectURL(editedUrlRef.current);
+    const url = URL.createObjectURL(blob);
+    editedUrlRef.current = url;
+    setEditedResult({ blob, url });
+    setBrushOpen(false);
+    setDownloadSuccess(null);
+  };
 
   const sliderContainerRef = useRef<HTMLDivElement | null>(null);
   const isDraggingSlider = useRef(false);
@@ -103,21 +128,21 @@ export function WorkspaceEditor({
   };
 
   const handleDownloadTransparent = () => {
-    if (!imageState.resultBlob) return;
+    if (!visibleResultBlob) return;
     setExportError(null);
     const filename = buildDownloadFilename(imageState.fileName, 'transparent');
-    triggerBlobDownload(imageState.resultBlob, filename);
+    triggerBlobDownload(visibleResultBlob, filename);
     setDownloadSuccess('transparent');
     window.setTimeout(() => setDownloadSuccess(null), 2000);
   };
 
   const handleDownloadWithBackground = async () => {
-    if (!imageState.resultUrl || !activeBackgroundColor) return;
+    if (!visibleResultUrl || !activeBackgroundColor) return;
     setExportError(null);
     setIsExportingComposited(true);
     try {
       const blob = await renderCutoutWithSolidBackground(
-        imageState.resultUrl,
+        visibleResultUrl,
         activeBackgroundColor
       );
       const suffix = selectedBgId === 'custom' ? 'custom-bg' : `${selectedBgId}-bg`;
@@ -228,9 +253,7 @@ export function WorkspaceEditor({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center rounded-lg bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 whitespace-nowrap shrink-0">
-              Studio HD
-            </span>
+            <span className="rounded-lg bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700">Studio HD</span>
 
             <button
               type="button"
@@ -352,7 +375,7 @@ export function WorkspaceEditor({
         )}
 
         {/* RESULT STATE */}
-        {status === 'done' && imageState.resultUrl && (
+        {status === 'done' && visibleResultUrl && (
           <div className="mt-6 grid gap-6 lg:grid-cols-12 lg:items-start">
             {/* Left / Main Canvas Area */}
             <div className="lg:col-span-8">
@@ -420,7 +443,7 @@ export function WorkspaceEditor({
                         }`}
                       >
                         <img
-                          src={imageState.resultUrl}
+                          src={visibleResultUrl}
                           alt="Background removed cutout"
                           referrerPolicy="no-referrer"
                           className="max-h-full max-w-full object-contain"
@@ -459,7 +482,7 @@ export function WorkspaceEditor({
                     >
                       {/* Cutout Layer (Full Width) */}
                       <img
-                        src={imageState.resultUrl}
+                        src={visibleResultUrl}
                         alt="Background removed cutout"
                         referrerPolicy="no-referrer"
                         draggable={false}
@@ -615,6 +638,7 @@ export function WorkspaceEditor({
                   </p>
                 )}
 
+                <button type="button" onClick={() => setBrushOpen(true)} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-indigo-300 bg-indigo-50 px-4 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"><Eraser className="h-4 w-4"/> Manual Erase / Restore</button>
                 <div className="mt-4 flex flex-col gap-2.5">
                   <button
                     type="button"
@@ -684,6 +708,14 @@ export function WorkspaceEditor({
           </div>
         )}
       </div>
+      {brushOpen && imageState.originalUrl && visibleResultUrl && (
+        <ManualBrushEditor
+          originalUrl={imageState.originalUrl}
+          cutoutUrl={visibleResultUrl}
+          onSave={handleBrushSave}
+          onClose={() => setBrushOpen(false)}
+        />
+      )}
     </section>
   );
 }
