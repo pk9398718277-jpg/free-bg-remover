@@ -212,6 +212,68 @@ function isolateMainSubject(data: Uint8ClampedArray, width: number, height: numb
 }
 
 /**
+ * Conservative removal of narrow, connected mask protrusions. A thin strip of
+ * leftover poster lettering can be connected to the main subject, so ordinary
+ * connected-component filtering cannot remove it. We form an eroded core from
+ * confident foreground pixels, then restore two pixels around that core.
+ * Only pixels far from that restored core are faded, and only when their local
+ * neighborhood is thin. This protects normal solid glass edges and fine detail.
+ */
+function suppressThinFringes(pixels: Uint8ClampedArray, width: number, height: number): void {
+  const count = width * height;
+  if (count < 4096 || count > 8_000_000) return;
+  const confident = new Uint8Array(count);
+  const core = new Uint8Array(count);
+  const restored = new Uint8Array(count);
+  for (let i = 0; i < count; i++) {
+    confident[i] = pixels[i * 4 + 3] >= 160 ? 1 : 0;
+  }
+
+  // A 3x3 erosion identifies areas with surrounding solid foreground.
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const i = y * width + x;
+      let allSolid = 1;
+      for (let dy = -1; dy <= 1 && allSolid; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!confident[i + dy * width + dx]) { allSolid = 0; break; }
+        }
+      }
+      core[i] = allSolid;
+    }
+  }
+
+  // Recover natural subject contours within a 3px radius of confident core.
+  const radius = 3;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      if (!pixels[i * 4 + 3]) continue;
+      let nearCore = false;
+      for (let dy = -radius; dy <= radius && !nearCore; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= height) continue;
+        for (let dx = -radius; dx <= radius; dx++) {
+          const xx = x + dx;
+          if (xx < 0 || xx >= width || dx * dx + dy * dy > radius * radius) continue;
+          if (core[yy * width + xx]) { nearCore = true; break; }
+        }
+      }
+      if (nearCore) restored[i] = 1;
+    }
+  }
+
+  // Discard isolated faint residue. For strong, narrow attachments, apply
+  // only a small reduction: automatically deleting these is not always safe.
+  for (let i = 0; i < count; i++) {
+    if (restored[i]) continue;
+    const oldAlpha = pixels[i * 4 + 3];
+    if (oldAlpha <= 100) pixels[i * 4 + 3] = 0;
+    else if (oldAlpha < 220) pixels[i * 4 + 3] = Math.round(oldAlpha * 0.55);
+  }
+}
+
+/**
  * Light alpha-matte cleanup. Keeps soft hair edges but suppresses low-opacity
  * residue and isolated stray pixels. Never overwrites original RGB pixels.
  */
@@ -229,6 +291,7 @@ async function cleanTransparentEdges(blob: Blob): Promise<Blob> {
     const w = canvas.width;
     const h = canvas.height;
     isolateMainSubject(pixels, w, h);
+    suppressThinFringes(pixels, w, h);
     // Read from the selected matte so the outcome is independent of scan order.
     const alpha = new Uint8Array(w * h);
     for (let i = 0; i < alpha.length; i++) alpha[i] = pixels[i * 4 + 3];
