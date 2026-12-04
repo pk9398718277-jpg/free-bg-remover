@@ -110,6 +110,60 @@ export function mapImglyProgress(key: string, current: number, total: number): P
   };
 }
 
+/**
+ * Light alpha-matte cleanup. Keeps soft hair edges but suppresses low-opacity
+ * residue and isolated stray pixels. Never overwrites original RGB pixels.
+ */
+async function cleanTransparentEdges(blob: Blob): Promise<Blob> {
+  const bitmap = await createImageBitmap(blob);
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return blob;
+    ctx.drawImage(bitmap, 0, 0);
+    const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const pixels = image.data;
+    const w = canvas.width;
+    const h = canvas.height;
+    // Read from the unmodified matte so the outcome is independent of scan order.
+    const alpha = new Uint8Array(w * h);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = pixels[i * 4 + 3];
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        const a = alpha[i];
+        if (a === 0 || a === 255) continue;
+        // Remove transparent dust; keep meaningful semi-transparent details.
+        if (a <= 22) {
+          pixels[i * 4 + 3] = 0;
+          continue;
+        }
+        let supportingNeighbors = 0;
+        for (let ny = Math.max(0, y - 1); ny <= Math.min(h - 1, y + 1); ny++) {
+          for (let nx = Math.max(0, x - 1); nx <= Math.min(w - 1, x + 1); nx++) {
+            if ((nx !== x || ny !== y) && alpha[ny * w + nx] >= 48) supportingNeighbors++;
+          }
+        }
+        // Tiny disconnected alpha specks are nearly always segmentation noise.
+        if (supportingNeighbors === 0 && a < 128) {
+          pixels[i * 4 + 3] = 0;
+        } else if (a < 52) {
+          pixels[i * 4 + 3] = Math.round(((a - 22) / 30) * 52);
+        }
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+    return await new Promise<Blob>((resolve) => {
+      canvas.toBlob((output) => resolve(output ?? blob), 'image/png');
+    });
+  } finally {
+    bitmap.close();
+  }
+}
+
 export async function runInBrowserBackgroundRemoval(
   source: Blob | File | string,
   onProgress: (state: ProgressState) => void
@@ -117,7 +171,7 @@ export async function runInBrowserBackgroundRemoval(
   let highestPercent = 4;
 
   const config: Config = {
-    model: 'isnet_fp16',
+    model: 'isnet_fp16', // Studio HD only; do not fall back to Fast AI
     device: 'cpu',
     output: {
       format: 'image/png',
@@ -138,11 +192,22 @@ export async function runInBrowserBackgroundRemoval(
     const { removeBackground } = await import('@imgly/background-removal');
     const resultBlob = await removeBackground(source, config);
     onProgress({
+      percent: 98,
+      stageLabel: 'Cleaning edges',
+      detailLabel: 'Removing faint halos and isolated alpha particles...',
+    });
+    let cleanedBlob = resultBlob;
+    try {
+      cleanedBlob = await cleanTransparentEdges(resultBlob);
+    } catch {
+      // Keep the valid AI result if canvas cleanup is unavailable.
+    }
+    onProgress({
       percent: 100,
       stageLabel: 'Background removed',
       detailLabel: 'Transparent PNG ready to export',
     });
-    return resultBlob;
+    return cleanedBlob;
   } catch (err) {
     const rawMessage = err instanceof Error ? err.message : String(err);
     if (rawMessage.toLowerCase().includes('fetch') || rawMessage.toLowerCase().includes('network')) {
