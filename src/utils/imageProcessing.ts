@@ -111,6 +111,107 @@ export function mapImglyProgress(key: string, current: number, total: number): P
 }
 
 /**
+ * Remove detached foreground fragments, such as lettering and floating specks
+ * left over when a poster is processed. This is heuristic: it cannot distinguish
+ * text that physically overlaps a product from the product itself.
+ *
+ * Preserve the dominant solid foreground plus nearby, substantial foreground
+ * pieces (for example a pair of glasses). Soft edges are retained by growing
+ * the kept regions into adjacent translucent pixels.
+ */
+function isolateMainSubject(data: Uint8ClampedArray, width: number, height: number): void {
+  const size = width * height;
+  // Keep memory and UI responsive on very large uploads. Edge cleanup below
+  // will still run if component-based filtering is skipped.
+  if (size > 8_000_000 || size < 64) return;
+  const alpha = new Uint8Array(size);
+  for (let i = 0; i < size; i++) alpha[i] = data[4 * i + 3];
+
+  const labels = new Int32Array(size); // 0 = background, 1..N = regions
+  const queue = new Int32Array(size);
+  const groups: Array<{ area: number; minX: number; minY: number; maxX: number; maxY: number }> = [];
+  // High enough to prevent transparent poster haze from joining distant text.
+  const SOLID = 125;
+  for (let i = 0; i < size; i++) {
+    if (alpha[i] < SOLID || labels[i] !== 0) continue;
+    const id = groups.length + 1;
+    let head = 0, tail = 1;
+    queue[0] = i;
+    labels[i] = id;
+    let minX = width, minY = height, maxX = 0, maxY = 0;
+    while (head < tail) {
+      const index = queue[head++];
+      const x = index % width, y = (index / width) | 0;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      // Eight-way connectivity prevents diagonal edges being split.
+      for (let yy = Math.max(0, y - 1); yy <= Math.min(height - 1, y + 1); yy++) {
+        for (let xx = Math.max(0, x - 1); xx <= Math.min(width - 1, x + 1); xx++) {
+          const j = yy * width + xx;
+          if (labels[j] === 0 && alpha[j] >= SOLID) {
+            labels[j] = id;
+            queue[tail++] = j;
+          }
+        }
+      }
+    }
+    groups.push({ area: tail, minX, minY, maxX, maxY });
+  }
+  if (groups.length <= 1) return;
+  let mainId = 0;
+  for (let i = 1; i < groups.length; i++) {
+    if (groups[i].area > groups[mainId].area) mainId = i;
+  }
+  const main = groups[mainId];
+  // If the result has no substantial subject, avoid damaging the image.
+  if (main.area < Math.max(350, size * 0.012)) return;
+  const keep = new Uint8Array(groups.length + 1);
+  keep[mainId + 1] = 1;
+  const tolerance = Math.max(12, Math.min(60, Math.max(main.maxX-main.minX, main.maxY-main.minY) * 0.13));
+  for (let i = 0; i < groups.length; i++) {
+    if (i === mainId) continue;
+    const group = groups[i];
+    const dx = Math.max(0, main.minX - group.maxX, group.minX - main.maxX);
+    const dy = Math.max(0, main.minY - group.maxY, group.minY - main.maxY);
+    const near = Math.hypot(dx, dy) <= tolerance;
+    // Retain substantial adjacent objects, but not scattered text far away.
+    if (near && group.area >= main.area * 0.18) keep[i + 1] = 1;
+  }
+  const selected = new Uint8Array(size);
+  let head = 0, tail = 0;
+  for (let i = 0; i < size; i++) {
+    if (labels[i] && keep[labels[i]]) {
+      selected[i] = 1;
+      queue[tail++] = i;
+    }
+  }
+  // Bring back low-opacity edge pixels neighboring the selected objects.
+  // Do not flood arbitrary transparent areas or separate poster lettering.
+  let frontierEnd = tail;
+  for (let radius = 0; radius < 7 && head < frontierEnd; radius++) {
+    while (head < frontierEnd) {
+      const i = queue[head++];
+      const x = i % width, y = (i / width) | 0;
+      for (let yy = Math.max(0, y - 1); yy <= Math.min(height - 1, y + 1); yy++) {
+        for (let xx = Math.max(0, x - 1); xx <= Math.min(width - 1, x + 1); xx++) {
+          const j = yy * width + xx;
+          if (!selected[j] && alpha[j] >= 8) {
+            selected[j] = 1;
+            queue[tail++] = j;
+          }
+        }
+      }
+    }
+    frontierEnd = tail;
+  }
+  for (let i = 0; i < size; i++) {
+    if (!selected[i]) data[4 * i + 3] = 0;
+  }
+}
+
+/**
  * Light alpha-matte cleanup. Keeps soft hair edges but suppresses low-opacity
  * residue and isolated stray pixels. Never overwrites original RGB pixels.
  */
@@ -127,7 +228,8 @@ async function cleanTransparentEdges(blob: Blob): Promise<Blob> {
     const pixels = image.data;
     const w = canvas.width;
     const h = canvas.height;
-    // Read from the unmodified matte so the outcome is independent of scan order.
+    isolateMainSubject(pixels, w, h);
+    // Read from the selected matte so the outcome is independent of scan order.
     const alpha = new Uint8Array(w * h);
     for (let i = 0; i < alpha.length; i++) alpha[i] = pixels[i * 4 + 3];
 
@@ -171,7 +273,7 @@ export async function runInBrowserBackgroundRemoval(
   let highestPercent = 4;
 
   const config: Config = {
-    model: 'isnet_fp16', // Studio HD only; do not fall back to Fast AI
+    model: 'isnet', // Full-precision ISNet (larger/slower than fp16); Studio HD only
     device: 'cpu',
     output: {
       format: 'image/png',
@@ -194,7 +296,7 @@ export async function runInBrowserBackgroundRemoval(
     onProgress({
       percent: 98,
       stageLabel: 'Cleaning edges',
-      detailLabel: 'Removing faint halos and isolated alpha particles...',
+      detailLabel: 'Keeping the main subject and cleaning detached particles...',
     });
     let cleanedBlob = resultBlob;
     try {
