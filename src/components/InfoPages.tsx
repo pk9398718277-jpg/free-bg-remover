@@ -4,6 +4,7 @@ import { ArrowLeft, CheckCircle2, Mail, ShieldCheck, Sparkles } from 'lucide-rea
 export type PageRoute =
   | '/'
   | '/about'
+  | '/terms'
   | '/contact'
   | '/privacy-policy'
   | '/remove-background-from-image';
@@ -111,7 +112,7 @@ export function InfoPages({ route, onNavigateHome, onNavigate }: InfoPagesProps)
               About Free BG Remover
             </h1>
             <p className="mt-4 text-base leading-relaxed text-slate-600">
-              Free BG Remover (planned domain: FreeBGRemover.in) is a browser-native AI background remover and transparent PNG maker built for creators, online sellers, students, and designers.
+              Free BG Remover (freebgremover.in) is a browser-native AI background remover and transparent PNG maker built for creators, online sellers, students, and designers.
             </p>
 
             <div className="mt-8 grid gap-6 sm:grid-cols-2">
@@ -308,16 +309,16 @@ export function InfoPages({ route, onNavigateHome, onNavigate }: InfoPagesProps)
               Privacy Policy
             </h1>
             <p className="mt-2 text-xs text-slate-500">
-              Effective date: November 18, 2026 · Free BG Remover (planned domain: FreeBGRemover.in)
+              Last updated: December 5, 2026 · Free BG Remover (freebgremover.in)
             </p>
 
             <div className="mt-8 space-y-6 text-sm leading-relaxed text-slate-600">
               <section>
                 <h2 className="font-display text-lg font-bold text-slate-950">
-                  1. Zero Server Image Uploads
+                  1. Image Processing in Your Browser
                 </h2>
                 <p className="mt-2">
-                  Free BG Remover operates entirely inside your web browser. When you upload, drag and drop, or paste an image (JPG, JPEG, PNG, or WEBP), the image file stays strictly in local browser memory. Your photos are never transmitted to, stored on, or analyzed by external servers.
+                  The background removal feature is designed to process selected images locally in your browser, using a browser-based AI model. The website does not intentionally upload selected images to a Free BG Remover image-processing server. Images or page content you separately send through a contact message are handled differently. Please avoid submitting sensitive images or personal data through the contact form.
                 </p>
               </section>
 
@@ -326,7 +327,7 @@ export function InfoPages({ route, onNavigateHome, onNavigate }: InfoPagesProps)
                   2. Local AI Model & WebAssembly Caching
                 </h2>
                 <p className="mt-2">
-                  To perform AI background removal offline-fast inside your browser, Free BG Remover fetches open-source ONNX segmentation model weights and WebAssembly runtime files from public CDN storage on your first run. Your browser caches these model assets locally so subsequent edits run quickly without repeated downloads.
+                  For background removal, your browser may fetch AI model weights and WebAssembly runtime assets from third-party content delivery networks. These services can receive standard network information such as IP address and request details. Browsers may cache downloaded resources for faster later use. Processing speed depends on your device and network.
                 </p>
               </section>
 
@@ -335,13 +336,25 @@ export function InfoPages({ route, onNavigateHome, onNavigate }: InfoPagesProps)
                   3. No Accounts, Payments, or Personal Databases
                 </h2>
                 <p className="mt-2">
-                  We do not require account creation, login credentials, or payment details, and we do not operate a user database. Exported transparent PNGs and composited background images are generated directly in your browser and saved straight to your device.
+                  You do not need to create an account or provide payment information to use the background removal tool. The transparent PNG and coloured-background export features generate downloads in your browser. Messages submitted through the contact form are sent to a third-party form provider, as described below.
                 </p>
               </section>
 
               <section>
+                <h2 className="font-display text-lg font-bold text-slate-950">4. Contact Form and Third-Party Services</h2>
+                <p className="mt-2">If you choose to contact us using the website form, your name, email address, subject, and message are sent to FormSubmit (formsubmit.co) to deliver your request to our support mailbox. Do not include passwords or sensitive personal information. Delivery and retention of these messages may be governed by the form provider and email provider.</p>
+              </section>
+              <section>
+                <h2 className="font-display text-lg font-bold text-slate-950">5. Analytics, Cookies and Advertising</h2>
+                <p className="mt-2">Cloudflare or other infrastructure providers may process limited technical information to deliver, secure, and measure website traffic. Browser caching and other storage may also be used for performance. If advertising or additional analytics services are enabled in the future, this policy and any required consent choices should be updated before deployment. This page does not claim that Google AdSense is already active.</p>
+              </section>
+              <section>
+                <h2 className="font-display text-lg font-bold text-slate-950">6. Your Questions</h2>
+                <p className="mt-2">For privacy questions, use the Contact page or email freebgremover.support@gmail.com. We may update this notice as our services change.</p>
+              </section>
+              <section>
                 <h2 className="font-display text-lg font-bold text-slate-950">
-                  4. Contact
+                  7. Contact
                 </h2>
                 <p className="mt-2">
                   If you have questions about this Privacy Policy, you can reach us via our{' '}
@@ -358,7 +371,24 @@ export function InfoPages({ route, onNavigateHome, onNavigate }: InfoPagesProps)
             </div>
           </article>
         )}
-                {/* REMOVE BACKGROUND FROM IMAGE SEO PAGE */}
+                {/* TERMS OF USE PAGE */}
+        {route === '/terms' && (
+          <article className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
+            <p className="text-sm font-semibold text-indigo-600">Legal</p>
+            <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">Terms of Use</h1>
+            <p className="mt-2 text-xs text-slate-500">Last updated: December 5, 2026</p>
+            <div className="mt-8 space-y-6 text-sm leading-relaxed text-slate-600">
+              <section><h2 className="text-lg font-bold text-slate-950">1. Using the Tool</h2><p className="mt-2">Free BG Remover provides a browser-based background removal tool for personal and business projects. You are responsible for ensuring that you have permission to upload, process, and use images you select.</p></section>
+              <section><h2 className="text-lg font-bold text-slate-950">2. Image Quality and Availability</h2><p className="mt-2">Results are automatically generated and may contain missing subject details, halos, or background fragments. Complex posters, glass objects and fine edges may need manual editing. We do not guarantee perfect output, uninterrupted availability, or compatibility with every device.</p></section>
+              <section><h2 className="text-lg font-bold text-slate-950">3. Prohibited Use</h2><p className="mt-2">Do not use the service in violation of applicable law, others' intellectual property rights, or anyone's privacy. Do not try to disrupt or misuse the website.</p></section>
+              <section><h2 className="text-lg font-bold text-slate-950">4. Third-Party Services</h2><p className="mt-2">Some website functions depend on external infrastructure, AI model assets, and the contact-form provider. See our Privacy Policy for information about how these services may handle data.</p></section>
+              <section><h2 className="text-lg font-bold text-slate-950">5. Changes and Contact</h2><p className="mt-2">We may update the tool and these terms. For questions, contact freebgremover.support@gmail.com through our Contact page.</p></section>
+            </div>
+            <button type="button" onClick={() => onNavigate('/privacy-policy')} className="mt-8 text-sm font-semibold text-indigo-600 underline underline-offset-2">Read Privacy Policy</button>
+          </article>
+        )}
+
+        {/* REMOVE BACKGROUND FROM IMAGE SEO PAGE */}
         {route === '/remove-background-from-image' && (
           <article className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
             <p className="text-sm font-semibold text-indigo-600">
@@ -414,6 +444,17 @@ export function InfoPages({ route, onNavigateHome, onNavigate }: InfoPagesProps)
                 </ul>
               </section>
 
+              <section>
+                <h2 className="font-display text-xl font-bold text-slate-950">Improve Difficult Cutouts</h2>
+                <p className="mt-2">For the cleanest edges, try a clear photo with good lighting and visible separation between the subject and background. Posters with text, overlapping graphics, glass or fine hair may need manual correction.</p>
+                <ol className="mt-3 list-decimal space-y-2 pl-5">
+                  <li>Upload your photo and process it using Studio HD.</li>
+                  <li>Check the cutout against transparent and white backgrounds to spot leftover fragments.</li>
+                  <li>Use Manual Erase / Restore to remove unwanted particles or recover important details.</li>
+                  <li>Save your edits, then download a transparent PNG or a solid-background version.</li>
+                </ol>
+                <p className="mt-3">If a subject has multiple separate objects or transparent surfaces, automatic cleanup may remove a wanted part. Use Restore carefully and check the finished download.</p>
+              </section>
               <section>
                 <h2 className="font-display text-xl font-bold text-slate-950">
                   Frequently Asked Questions
