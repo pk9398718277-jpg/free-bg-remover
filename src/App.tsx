@@ -42,6 +42,7 @@ const INITIAL_IMAGE_STATE: ProcessedImageState = {
 function normalizeRoute(pathname: string): PageRoute {
   const cleaned = pathname.toLowerCase().replace(/\/+$/, '') || '/';
   if (cleaned === '/about') return '/about';
+  if (cleaned === '/terms') return '/terms';
   if (cleaned === '/contact') return '/contact';
   if (cleaned === '/privacy-policy' || cleaned === '/privacy') return '/privacy-policy';
   if (cleaned === '/remove-background-from-image') return '/remove-background-from-image';
@@ -64,6 +65,11 @@ const ROUTE_METADATA: Record<
       'Learn how Free BG Remover uses browser-native AI segmentation to remove image backgrounds and create transparent PNGs privately.',
     canonicalPath: '/about',
   },
+  '/terms': {
+    title: 'Terms of Use - Free BG Remover',
+    description: 'Read the terms for using the Free BG Remover browser-based background removal tool.',
+    canonicalPath: '/terms',
+  },
   '/contact': {
     title: 'Contact Free BG Remover - FreeBGRemover.in',
     description:
@@ -73,7 +79,7 @@ const ROUTE_METADATA: Record<
   '/privacy-policy': {
     title: 'Privacy Policy - Free BG Remover',
     description:
-      'Read how Free BG Remover processes images locally in your browser with zero server uploads and no user tracking.',
+      'Read how Free BG Remover processes images locally in your browser with local image processing and clear information about third-party services.',
     canonicalPath: '/privacy-policy',
   },
   '/remove-background-from-image': {
