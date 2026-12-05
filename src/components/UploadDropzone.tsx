@@ -2,9 +2,12 @@ import { useState, type DragEvent } from 'react';
 import { AlertCircle, ImagePlus, Upload } from 'lucide-react';
 import type { SampleImageItem } from '../types/cutout';
 
-export const SAMPLE_IMAGES: SampleImageItem[] = [
+type SampleWithThumbnail = SampleImageItem & { thumbnailSrc: string };
+
+export const SAMPLE_IMAGES: SampleWithThumbnail[] = [
   {
     id: 'sneaker',
+    thumbnailSrc: '/sample-thumbnails/sneaker.webp',
     title: 'Product Shot',
     category: 'E-Commerce',
     src: '/src/assets/images/sample_sneaker_1795004508330.jpg',
@@ -12,6 +15,7 @@ export const SAMPLE_IMAGES: SampleImageItem[] = [
   },
   {
     id: 'portrait',
+    thumbnailSrc: '/sample-thumbnails/portrait.webp',
     title: 'Studio Portrait',
     category: 'People & Hair',
     src: '/src/assets/images/sample_portrait_1795004508990.jpg',
@@ -19,6 +23,7 @@ export const SAMPLE_IMAGES: SampleImageItem[] = [
   },
   {
     id: 'headphones',
+    thumbnailSrc: '/sample-thumbnails/headphones.webp',
     title: 'Hardware',
     category: 'Commercial',
     src: '/src/assets/images/sample_headphones_1795004509622.jpg',
@@ -182,7 +187,7 @@ export function UploadDropzone({
                     </div>
                   ) : (
                     <img
-                      src={sample.src}
+                      src={sample.thumbnailSrc}
                       alt={sample.title}
                       width={48}
                       height={40}
