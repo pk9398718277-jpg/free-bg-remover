@@ -31,7 +31,7 @@ export function FooterAndModals({ currentRoute, onNavigate }: FooterProps) {
               </span>
             </a>
             <p className="mt-1.5 text-xs text-slate-500">
-              Free AI background remover and transparent PNG maker. Zero uploads, zero watermarks.
+              Free AI background remover and transparent PNG maker. Browser-based image editing, no watermarks.
             </p>
           </div>
 
@@ -56,6 +56,12 @@ export function FooterAndModals({ currentRoute, onNavigate }: FooterProps) {
             >
               Contact
             </a>
+            <a href="/remove-background-from-image" onClick={(e) => handleLinkClick(e, '/remove-background-from-image')}
+              aria-current={currentRoute === '/remove-background-from-image' ? 'page' : undefined}
+              className="transition-colors hover:text-slate-950 hover:underline hover:underline-offset-4">Guide</a>
+            <a href="/terms" onClick={(e) => handleLinkClick(e, '/terms')}
+              aria-current={currentRoute === '/terms' ? 'page' : undefined}
+              className="transition-colors hover:text-slate-950 hover:underline hover:underline-offset-4">Terms of Use</a>
             <a
               href="/privacy-policy"
               onClick={(e) => handleLinkClick(e, '/privacy-policy')}
@@ -70,7 +76,7 @@ export function FooterAndModals({ currentRoute, onNavigate }: FooterProps) {
         </div>
 
         <div className="mt-8 border-t border-slate-100 pt-6 flex flex-col gap-2 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} Free BG Remover. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} Free BG Remover · Planned domain: FreeBGRemover.in</p>
           <p>Free Background Remover · Supports JPG, JPEG, PNG and WEBP</p>
         </div>
       </div>
